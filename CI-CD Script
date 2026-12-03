@@ -1,0 +1,251 @@
+pipeline {
+    agent any
+
+    environment {
+        REPO_URL = 'https://github.com/sahildeshmukh26/Theraconnect.git'
+        BRANCH = 'main'
+        PROJECT_DIR = 'extracted/theraconnect'
+    }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
+
+    stages {
+
+        // 1. Git Checkout
+        stage('Git Checkout') {
+            steps {
+                echo 'Cloning Theraconnect repository...'
+
+                git branch: "${BRANCH}",
+                    url: "${REPO_URL}"
+            }
+        }
+
+        // 2. Extract ZIP
+        stage('Extract ZIP') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Checking ZIP file..."
+
+                    if [ ! -f theraconnect.zip ]; then
+                        echo "ERROR: theraconnect.zip not found!"
+                        exit 1
+                    fi
+
+                    echo "Extracting Theraconnect..."
+
+                    rm -rf extracted
+                    mkdir -p extracted
+
+                    unzip -o theraconnect.zip -d extracted
+
+                    echo "ZIP extraction successful!"
+                '''
+            }
+        }
+
+        // 3. Validate Project
+        stage('Validate Project') {
+            steps {
+                dir('extracted/theraconnect') {
+                    sh '''
+                        set -e
+
+                        echo "Validating project structure..."
+
+                        # Check directories
+                        test -d frontend
+                        test -d backend
+                        test -d db
+
+                        # Check Docker Compose
+                        test -f docker-compose.yml
+
+                        # Check frontend files
+                        test -f frontend/Dockerfile
+                        test -f frontend/index.html
+                        test -f frontend/app.js
+                        test -f frontend/style.css
+                        test -f frontend/nginx.conf
+
+                        # Check backend files
+                        test -f backend/Dockerfile
+                        test -f backend/app.py
+                        test -f backend/requirements.txt
+
+                        # Check database files
+                        test -f db/init.sql
+
+                        echo "All project files verified!"
+                        echo "Validation successful!"
+                    '''
+                }
+            }
+        }
+
+        // 4. Docker Check
+        stage('Docker Check') {
+            steps {
+                sh '''
+                    set -e
+
+                    echo "Checking Docker installation..."
+
+                    docker --version
+                    docker compose version
+
+                    echo "Checking Docker daemon..."
+
+                    docker info > /dev/null
+
+                    echo "Docker is ready!"
+                '''
+            }
+        }
+
+        // 5. Build Docker Images
+        stage('Build Docker Images') {
+            steps {
+                dir('extracted/theraconnect') {
+
+                    withCredentials([
+                        string(
+                            credentialsId: 'theraconnect-db-password',
+                            variable: 'DB_PASSWORD'
+                        )
+                    ]) {
+
+                        sh '''
+                            set -e
+
+                            echo "Building Theraconnect Docker images..."
+
+                            docker compose build
+
+                            echo "Docker images built successfully!"
+                        '''
+                    }
+                }
+            }
+        }
+
+        // 6. Deploy Containers
+        stage('Deploy Containers') {
+            steps {
+                dir('extracted/theraconnect') {
+
+                    withCredentials([
+                        string(
+                            credentialsId: 'theraconnect-db-password',
+                            variable: 'DB_PASSWORD'
+                        )
+                    ]) {
+
+                        sh '''
+                            set -e
+
+                            echo "Stopping previous deployment..."
+
+                            docker compose down --remove-orphans || true
+
+                            echo "Starting Theraconnect containers..."
+
+                            docker compose up -d
+
+                            echo "Deployment initiated successfully!"
+
+                            docker compose ps
+                        '''
+                    }
+                }
+            }
+        }
+
+        // 7. Health Check
+        stage('Health Check') {
+            steps {
+                dir('extracted/theraconnect') {
+
+                    withCredentials([
+                        string(
+                            credentialsId: 'theraconnect-db-password',
+                            variable: 'DB_PASSWORD'
+                        )
+                    ]) {
+
+                        sh '''
+                            echo "Checking Theraconnect application..."
+
+                            for i in $(seq 1 30)
+                            do
+                                if curl -fsS http://localhost/ > /dev/null; then
+
+                                    echo "Frontend is responding successfully!"
+
+                                    docker compose ps
+
+                                    exit 0
+                                fi
+
+                                echo "Waiting for application... Attempt $i"
+
+                                sleep 5
+                            done
+
+                            echo "Application health check failed!"
+
+                            echo "Container status:"
+                            docker compose ps
+
+                            echo "Container logs:"
+                            docker compose logs --tail=50
+
+                            exit 1
+                        '''
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+
+        success {
+            echo '''
+            =========================================
+              THERACONNECT DEPLOYMENT SUCCESSFUL
+            =========================================
+              GitHub Checkout       : SUCCESS
+              ZIP Extraction        : SUCCESS
+              Project Validation    : SUCCESS
+              Docker Build          : SUCCESS
+              Container Deployment  : SUCCESS
+              Health Check          : SUCCESS
+
+              Application URL:
+              http://YOUR-EC2-PUBLIC-IP
+            =========================================
+            '''
+        }
+
+        failure {
+            echo '''
+            =========================================
+              THERACONNECT DEPLOYMENT FAILED
+            =========================================
+              Please check the Console Output.
+              Identify the first failed stage.
+            =========================================
+            '''
+        }
+
+        always {
+            echo 'Theraconnect CI/CD Pipeline Completed.'
+        }
+    }
+}

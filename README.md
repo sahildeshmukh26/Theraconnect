@@ -1,4 +1,4 @@
-# TheraConnect
+# TheraConnect ||
 
 **Online therapy booking platform.** Book a video session with a physiotherapist, counsellor or psychologist from home: no travel, no waiting room.
 

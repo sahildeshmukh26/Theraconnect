@@ -33,7 +33,30 @@ TheraConnect is a **three-tier web application** (frontend, backend, database) p
 ## 2. Architecture
 
 ```
-  <img width="1306" height="998" alt="image" src="https://github.com/user-attachments/assets/ca7c9480-3e5f-4e01-8a9f-e546e3274318" />
+```mermaid
+flowchart TD
+    Dev["Developer<br/>uploads theraconnect.zip"] --> GH["GitHub<br/>Theraconnect repo (main)"]
+    GH --> Jenkins
+
+    subgraph EC2["AWS EC2 instance (Ubuntu) - open ports 22, 80, 8000, 8080"]
+        Secret["Jenkins secret<br/>theraconnect-db-password"] --> Jenkins["Jenkins<br/>7-stage pipeline"]
+        Jenkins -->|build and deploy| DC
+
+        subgraph DC["Docker Compose"]
+            FE["Frontend container<br/>Nginx, port 80"] --> BE["Backend container<br/>Python API"]
+            BE --> DB[("Database container<br/>MySQL, data volume")]
+        end
+    end
+
+    User["User browser<br/>http://EC2-public-IP"] --> FE
+
+    classDef ext fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A
+    classDef ci fill:#EEEDFE,stroke:#534AB7,color:#3C3489
+    classDef app fill:#E1F5EE,stroke:#0F6E56,color:#085041
+    class Dev,GH,User ext
+    class Jenkins,Secret ci
+    class FE,BE,DB app
+```
 
 ```
 

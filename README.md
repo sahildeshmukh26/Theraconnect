@@ -32,7 +32,8 @@ TheraConnect is a **three-tier web application** (frontend, backend, database) p
 
 ## 2. Architecture
 
-```
+## Architecture
+
 ```mermaid
 flowchart TD
     Dev["Developer<br/>uploads theraconnect.zip"] --> GH["GitHub<br/>Theraconnect repo (main)"]

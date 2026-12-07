@@ -33,17 +33,8 @@ TheraConnect is a **three-tier web application** (frontend, backend, database) p
 ## 2. Architecture
 
 ```
-                 ┌──────────────┐
-   Browser  ───► │   Frontend   │  Nginx, HTML, CSS, JS      (port 80)
-                 └──────┬───────┘
-                        │  API requests proxied by Nginx
-                 ┌──────▼───────┐
-                 │   Backend    │  Python API                (internal)
-                 └──────┬───────┘
-                        │  SQL
-                 ┌──────▼───────┐
-                 │   Database   │  MySQL + persistent volume (internal)
-                 └──────────────┘
+  <img width="1306" height="998" alt="image" src="https://github.com/user-attachments/assets/ca7c9480-3e5f-4e01-8a9f-e546e3274318" />
+
 ```
 
 | Tier | Container role | Responsibility |
